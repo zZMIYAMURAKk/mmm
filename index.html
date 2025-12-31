@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>2026 Magic Envelope with Music</title>
+    <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@200;300;400&display=swap" rel="stylesheet">
+    <style>
+        :root { --gold: #ffd700; --paper: #fffdf5; --red-dark: #b03020; --red-light: #d44231; }
+        body, html { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; font-family: 'Kanit', sans-serif; background-color: #000; color: white; }
+        
+        #bg-image { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background-size: cover; background-position: center; filter: brightness(0.35); z-index: 0; transition: 2s; }
+        canvas { position: absolute; top: 0; left: 0; pointer-events: none; z-index: 5; }
+        #ui-layer { position: relative; z-index: 10; width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+
+        #start-container { text-align: center; backdrop-filter: blur(15px); background: rgba(0,0,0,0.7); padding: 50px; border-radius: 40px; border: 1px solid rgba(255,255,255,0.1); transition: 0.8s; }
+        .btn-main { margin-top: 20px; padding: 15px 45px; font-size: 1.2rem; background: transparent; color: var(--gold); border: 2px solid var(--gold); cursor: pointer; border-radius: 50px; transition: 0.4s; font-family: 'Kanit'; }
+        .btn-main:hover { background: var(--gold); color: black; box-shadow: 0 0 30px var(--gold); }
+
+        /* Envelope System */
+        #envelope-container { display: none; opacity: 0; transition: 1s; text-align: center; width: 100%; max-width: 400px; }
+        .envelope { width: 320px; height: 200px; background: var(--red-dark); margin: 0 auto; position: relative; border-radius: 0 0 10px 10px; cursor: pointer; transition: 0.5s; box-shadow: 0 15px 40px rgba(0,0,0,0.6); }
+        .envelope::before { content: ""; position: absolute; top: -100px; left: 0; border-left: 160px solid transparent; border-right: 160px solid transparent; border-bottom: 100px solid var(--red-light); z-index: 2; }
+
+        .letter {
+            position: absolute; top: 10px; left: 10px; right: 10px;
+            background: var(--paper); height: 180px; border-radius: 5px;
+            display: flex; align-items: center; justify-content: center;
+            padding: 25px; color: #222; font-size: 1rem; line-height: 1.6;
+            z-index: 1; transition: 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+            box-shadow: 0 -5px 15px rgba(0,0,0,0.2); opacity: 1;
+        }
+        .active-letter { transform: translateY(-170px); z-index: 3; height: 290px; }
+
+        .btn-random { margin-top: 210px; padding: 12px 35px; background: var(--gold); color: #000; border: none; border-radius: 50px; font-weight: 500; cursor: pointer; transition: 0.3s; font-family: 'Kanit'; font-size: 1rem; }
+        .btn-random:hover { transform: scale(1.05); box-shadow: 0 0 20px var(--gold); }
+    </style>
+</head>
+<body>
+
+    <audio id="bg-music">
+        <source src="radio.mp3" type="audio/mpeg">
+    </audio>
+
+    <div id="bg-image"></div>
+    <canvas id="fireworks"></canvas>
+
+    <div id="ui-layer">
+        <div id="start-container">
+            <h1 style="letter-spacing: 8px; font-weight: 200; margin:0;">HAPPY 2026</h1>
+            <p style="font-weight: 200; margin-top: 10px;">เปิดจดหมายพร้อมเสียงเพลงแห่งความสุข</p>
+            <button class="btn-main" onclick="startApp()">รับจดหมาย</button>
+        </div>
+
+        <div id="envelope-container">
+            <div class="envelope" id="env-box" onclick="toggleLetter()">
+                <div class="letter" id="current-letter">
+                    (กดที่ซองเพื่อเปิดอ่าน)
+                </div>
+            </div>
+            <button class="btn-random" id="shuffle-btn" onclick="shuffleWithAnim()">สุ่มคำอวยพรใบใหม่</button>
+        </div>
+    </div>
+
+    <script>
+        const music = document.getElementById('bg-music');
+        const wishes = [
+            "ขอให้ปี 2026 เป็นปีที่ใจดีกับเธอในทุกๆ วัน ไม่ว่าโลกภายนอกจะวุ่นวายแค่ไหน ขอให้พื้นที่ตรงนี้ของเธอยังคงสว่างไสวและเต็มไปด้วยความสงบสุขเสมอ",
+            "ขอให้ทุกความพยายามที่คุณตั้งใจทำมาตลอดปีที่ผ่านมา เบ่งบานและกลายเป็นความสำเร็จที่ยิ่งใหญ่ในปีนี้ ขอให้เป็นปีที่หยิบจับอะไรก็ราบรื่นและโชคดี",
+            "ทิ้งความเหนื่อยล้าไว้ในปีเก่า แล้วเริ่มต้นปีใหม่ด้วยรอยยิ้มที่สดใสกว่าเดิม ขอให้ปีหน้าเป็นปีที่คุณได้ค้นพบความสุขในแบบของตัวเองจริงๆ",
+            "เก่งมากที่ผ่านปีที่แสนหนักหน่วงนี้มาได้ ขอให้ปี 2026 เป็นปีที่โอบกอดเธอด้วยความรักและมิตรภาพที่ดี มีคนคอยซัพพอร์ตในทุกย่างก้าว",
+            "ขอให้สุขภาพร่างกายแข็งแรงและมีพลังใจที่เต็มเปี่ยมพร้อมสู้กับทุกอุปสรรค และขอให้ทุกการตัดสินใจของคุณนำพาไปสู่สิ่งที่ดีที่สุดเสมอ",
+            "ในปีใหม่นี้ขอให้คุณได้เจอเรื่องราวที่ทำให้หัวใจเต้นแรงด้วยความดีใจ ได้ไปในที่ที่อยากไป ได้กินของอร่อย และใช้ชีวิตให้คุ้มค่าที่สุดนะ",
+            "ขอให้ความรักในปี 2026 นี้ผลิบานอย่างสวยงาม มีความสัมพันธ์ที่มั่นคง เข้าใจกัน และเติบโตไปด้วยกันอย่างมีความสุขในทุกๆ วัน",
+            "ขอให้เป็นปีที่คุณรักตัวเองได้มากขึ้น เห็นคุณค่าในตัวเองในทุกๆ วัน และไม่ยอมให้ใครมาทำลายความมั่นใจที่คุณสร้างมาด้วยใจ",
+            "ปีหน้าขอให้สิ่งดีๆ ไหลมาเทมาไม่ขาดสาย มีโอกาสใหม่ๆ วิ่งเข้ามาหาอย่างไม่ตั้งตัว และขอให้ทุกความฝันที่เคยวาดไว้กลายเป็นความจริง",
+            "สวัสดีปีใหม่ 2026! ขอให้เป็นการเริ่มต้นบทใหม่ของชีวิตที่สวยงาม มีแต่เสียงหัวเราะและรอยยิ้มที่ส่งต่อไปถึงคนรอบข้างได้อย่างเป็นธรรมชาติ"
+        ];
+
+        let isOpen = false;
+        let isAnimating = false;
+
+        // สุ่มพื้นหลัง
+        const bgList = [
+            'https://images.unsplash.com/photo-1477959858617-67f85cf4f1df?q=80&w=2000',
+            'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?q=80&w=2000'
+        ];
+        document.getElementById('bg-image').style.backgroundImage = `url('${bgList[Math.floor(Math.random() * bgList.length)]}')`;
+
+        function startApp() {
+            // เริ่มเล่นเพลง
+            music.play().catch(e => console.log("Audio play failed:", e));
+            
+            document.getElementById('start-container').style.opacity = '0';
+            setTimeout(() => {
+                document.getElementById('start-container').style.display = 'none';
+                const container = document.getElementById('envelope-container');
+                container.style.display = 'block';
+                setTimeout(() => container.style.opacity = '1', 100);
+                startFireworks();
+            }, 800);
+        }
+
+        function toggleLetter() {
+            if (isAnimating) return;
+            const letter = document.getElementById('current-letter');
+            if (!isOpen) {
+                letter.classList.add('active-letter');
+                if(letter.innerText.includes("กดที่ซอง")) {
+                    letter.innerText = wishes[Math.floor(Math.random() * wishes.length)];
+                }
+                isOpen = true;
+            } else {
+                letter.classList.remove('active-letter');
+                isOpen = false;
+            }
+        }
+
+        function shuffleWithAnim() {
+            if (isAnimating) return;
+            isAnimating = true;
+            const letter = document.getElementById('current-letter');
+            const btn = document.getElementById('shuffle-btn');
+            
+            btn.disabled = true;
+            letter.classList.remove('active-letter');
+            
+            setTimeout(() => {
+                letter.innerText = wishes[Math.floor(Math.random() * wishes.length)];
+                setTimeout(() => {
+                    letter.classList.add('active-letter');
+                    isOpen = true;
+                    isAnimating = false;
+                    btn.disabled = false;
+                }, 400);
+            }, 600);
+        }
+
+        // --- พลุ ---
+        const canvas = document.getElementById('fireworks');
+        const ctx = canvas.getContext('2d');
+        let particles = [];
+        function resize() { canvas.width = window.innerWidth; canvas.height = window.innerHeight; }
+        window.onresize = resize; resize();
+
+        function createExplosion(x, y) {
+            const colors = ['#FFD700', '#FF3E3E', '#FFFFFF', '#00F2FF'];
+            for (let i = 0; i < 60; i++) {
+                particles.push({ x, y, vx: (Math.random()-0.5)*12, vy: (Math.random()-0.5)*12, alpha: 1, color: colors[Math.floor(Math.random()*colors.length)] });
+            }
+        }
+
+        function animate() {
+            ctx.fillStyle = 'rgba(0,0,0,0.25)';
+            ctx.fillRect(0,0,canvas.width,canvas.height);
+            particles.forEach((p, i) => {
+                p.x += p.vx; p.y += p.vy; p.vy += 0.08; p.alpha -= 0.012;
+                ctx.globalAlpha = p.alpha; ctx.fillStyle = p.color;
+                ctx.beginPath(); ctx.arc(p.x, p.y, 2, 0, Math.PI*2); ctx.fill();
+                if(p.alpha <= 0) particles.splice(i, 1);
+            });
+            requestAnimationFrame(animate);
+        }
+
+        function startFireworks() {
+            animate();
+            setInterval(() => createExplosion(Math.random()*canvas.width, Math.random()*canvas.height*0.5), 700);
+        }
+    </script>
+</body>
+</html>
